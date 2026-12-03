@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Privacy policy of the smegshots Android app</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fff; color: #1b1c1f; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 0.5rem; }
+h2 { font-size: 1.35rem; margin: 2.4rem 0 0.4rem; }
+h3 { font-size: 1.1rem; margin: 1.8rem 0 0.3rem; }
+p { margin: 0.7rem 0; }
+ul { margin: 0.7rem 0; padding-left: 1.3rem; }
+li { margin: 0.45rem 0; }
+a { color: #3730a3; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) { body { background: #111214; color: #e6e7ea; } a { color: #a5b4fc; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy policy of the smegshots Android app</h1>
+<p>Last updated: 2 December 2026</p>
+<p>smegshots is an app for viewing your photos and videos and backing them up to a smegshots server. That server is software you, or someone you trust, installs and runs. The publisher of this app runs no server for it, offers no hosted service and receives no data from the app.</p>
+<h2>Who is responsible</h2>
+<p>Publisher of the app:</p>
+<p>Smegforbrains</p>
+<p>Contact for privacy questions:</p>
+<p><a href="mailto:smegforbrains@objecthunter.net">smegforbrains@objecthunter.net</a></p>
+<p>Everything the app uploads goes to the smegshots server whose address you enter in the app. Whoever runs that server decides what happens to the data there and is the one to ask about it. If you run it yourself, that is you.</p>
+<h2>What the app accesses on your phone</h2>
+<ul>
+<li>Photos and videos. The app asks for access to all of them, because it shows your whole library and backs up new photos on its own, also ones taken while the app is closed.</li>
+<li>The details stored inside those files, such as capture time, camera model and, if your camera saved it, the place where a photo was taken. The app asks for the &quot;media location&quot; permission so that this place stays in the files it uploads.</li>
+<li>Notifications, to show upload progress and to tell you about new shared photos and problems with the backup. Each kind of news can be switched off in the app.</li>
+<li>Your local network (Android 17 and newer), to reach a server at home and to cast to a TV.</li>
+<li>Optionally the &quot;media management&quot; access, if you want the app to remove backed-up files from the phone without a system question for every batch.</li>
+</ul>
+<p>The app does not access your contacts, calendar, microphone, messages or call log, and it never asks where the phone is.</p>
+<h2>What the app sends, and to whom</h2>
+<h3>To your smegshots server</h3>
+<ul>
+<li>Your username and password when you sign in. The password is not kept on the phone; the app keeps a sign-in token instead.</li>
+<li>The photos and videos of the folders you choose for backup (the camera folder to begin with), unchanged, including the details stored in them, together with file name, a checksum, capture time and time zone.</li>
+<li>A random number created when the app is installed, which tells the server which phone a file came from. It is not a hardware identifier and it is not used for anything else.</li>
+<li>The model name of the phone, as the name of the sign-in session.</li>
+<li>What you do in the app: ratings, albums, hiding, moving to the trash, edits and sharing settings.</li>
+</ul>
+<p>The backup also runs in the background while the app is closed. You can limit it to Wi-Fi or to charging, or switch it off, in the app. While closed, the app also asks your server about once an hour whether anything changed, for example whether someone shared new photos with you.</p>
+<p>The connection is as secure as the address you entered. An address starting with https is encrypted. An address starting with http is not; that is meant for a server inside your home network.</p>
+<h3>To the map provider</h3>
+<p>Only when you open the map. The app then loads the map background (streets, borders, place names) from the provider your server names; unless its administrator changed it, that is OpenFreeMap (tiles.openfreemap.org). The provider sees the phone's IP address, which parts of the map are loaded, and the app's name and version. It receives no photos, no coordinates of your photos and no account details. OpenFreeMap's own privacy policy is at <a href="https://openfreemap.org/privacy/">https://openfreemap.org/privacy/</a></p>
+<h3>To Google Cast</h3>
+<p>Only when you cast to a TV. The app uses Google Play services on the phone to find and control the cast device. The TV fetches the pictures and videos directly from your phone over your local network; the file name is sent along as the title. Google's privacy policy applies to Google Play services and to the cast device.</p>
+<h3>To other apps</h3>
+<p>Only when you choose &quot;Share&quot; or &quot;Open with&quot; for an item; it then goes to the app you pick.</p>
+<p>The other way round, when another app hands a photo or video to smegshots to look at, smegshots only shows it. It is not copied, backed up or sent anywhere.</p>
+<h3>To nobody else</h3>
+<p>The app contains no advertising, no analytics, no crash reporting and no tracking. The publisher of the app receives nothing.</p>
+<h2>What is kept on the phone</h2>
+<ul>
+<li>The server address, your username and the sign-in token.</li>
+<li>A copy of your library's index (file names, dates, sizes, places), so the app works without a connection, and thumbnails and previews you have looked at.</li>
+<li>Copies of hidden items, encrypted with a key that never leaves the phone, and a check value for the optional PIN.</li>
+<li>Your settings and the map backgrounds you have looked at.</li>
+</ul>
+<p>None of this is part of Android's cloud backup. Signing out deletes the token, the index, the cached pictures, the hidden copies, the PIN and the map cache. Uninstalling the app removes everything.</p>
+<h2>Keeping and deleting data</h2>
+<ul>
+<li>The publisher of the app holds no data about you, so there is nothing to delete there.</li>
+<li>On your server, photos and videos stay until you delete them. &quot;Delete everywhere&quot; in the app moves an item to the server's trash, from which the server removes it for good after the time its administrator has set (30 days unless changed).</li>
+<li>Accounts are created and deleted by the administrator of your server, not in the app. To have your account and everything in it removed, ask that person.</li>
+<li>Other users of the same server see your items only if you share your library with them in the sharing settings; hidden items are never shared.</li>
+</ul>
+<h2>Children</h2>
+<p>The app is not directed at children.</p>
+<h2>Changes to this policy</h2>
+<p>When the app changes in a way that matters here, this text is updated together with the date at the top. The current version is always available inside the app under Info, Privacy policy.</p>
+</main>
+</body>
+</html>

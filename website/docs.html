@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation · smegshots</title>
+  <meta name="description" content="smegshots documentation: configuration, users, libraries, backups and restore, sharing, privacy, REST API and troubleshooting.">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="">smegshots</a>
+    <nav>
+      <a href="./#features">Features</a>
+      <a href="./#screenshots">Screenshots</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a class="active" href="docs.html">Docs</a>
+      <a class="gh" href="https://github.com/fasseg/smegshots">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="docs">
+  <aside>
+    <h4>Basics</h4>
+    <a href="#architecture">Architecture</a>
+    <a href="#config">Configuration</a>
+    <a href="#users">Users and roles</a>
+    <h4>Using it</h4>
+    <a href="#uploading">Uploading</a>
+    <a href="#timeline">Timeline and filters</a>
+    <a href="#viewer">Viewer and shortcuts</a>
+    <a href="#albums">Albums</a>
+    <a href="#ratings">Ratings</a>
+    <a href="#hidden">Hidden items</a>
+    <a href="#trash">Trash and tombstones</a>
+    <a href="#sharing">Partner sharing</a>
+    <a href="#map">Map</a>
+    <h4>Running it</h4>
+    <a href="#libraries">External libraries</a>
+    <a href="#backup">Backup</a>
+    <a href="#restore">Restore</a>
+    <a href="#jobs">Background jobs</a>
+    <a href="#security">Security model</a>
+    <a href="#privacy">Privacy: what leaves your server</a>
+    <a href="#android">Android app</a>
+    <h4>Reference</h4>
+    <a href="#api">REST API</a>
+    <a href="#formats">Supported formats</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#faq">FAQ</a>
+  </aside>
+
+  <article>
+    <h1>Documentation</h1>
+    <p class="lead">Everything about running and using smegshots. New here? Start with the <a href="quickstart.html">Quickstart</a>.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="architecture">Architecture</h2>
+<pre data-nocopy><code>  browser ──┐                       ┌──────────────── smegshots.jar ─────────────────┐
+            ├── HTTPS ── nginx ─────┤  React web app (static)   REST API /api/v1     │
+  Android ──┘   (optional mTLS)     │  Spring Security · thumbnails · scans · restic │
+                                    └──────────┬───────────────────────┬─────────────┘
+                                               │                       │
+                                         PostgreSQL              storage root (files)
+                                     users, assets, albums       originals/  derivatives/
+                                     ratings, shares, jobs       edits/  tmp/  backup/</code></pre>
+    <ul>
+      <li><strong>One process.</strong> The Spring Boot jar serves the API under <code>/api/v1</code>, a health endpoint at
+        <code>/actuator/health</code>, and the web app for everything else.</li>
+      <li><strong>Files on disk, facts in the database.</strong> Originals are written once and never rewritten.
+        Thumbnails (400 px), previews (1600 px) and TV images are derivatives and can always be regenerated.</li>
+      <li><strong>Stateless clients.</strong> The web app keeps nothing important locally. The Android app keeps an
+        offline cache and syncs through a change feed.</li>
+      <li><strong>Migrations.</strong> Flyway creates and upgrades the schema on start, and Hibernate only validates it.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="config">Configuration</h2>
+    <p>All settings are environment variables, in <code>/etc/smegshots/env</code> for systemd or under
+      <code>environment:</code> in Compose. Any Spring Boot property works too (e.g. <code>SERVER_PORT</code>).</p>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Variable</th><th>Default</th><th>Purpose</th></tr>
+      <tr><td><code>SMEGSHOTS_DB_URL</code></td><td><code>jdbc:postgresql://localhost:5432/smegshots</code></td><td>JDBC URL of the database</td></tr>
+      <tr><td><code>SMEGSHOTS_DB_USER</code> / <code>SMEGSHOTS_DB_PASSWORD</code></td><td><code>smegshots</code> / <code>smegshots</code></td><td>Database credentials. Change the password.</td></tr>
+      <tr><td><code>SMEGSHOTS_STORAGE_ROOT</code></td><td><code>./data</code> (<code>/data</code> in Docker)</td><td>Originals, derivatives, upload temp files, backup state</td></tr>
+      <tr><td><code>SMEGSHOTS_ADMIN_PASSWORD</code></td><td>generated</td><td>Password of the <code>admin</code> user created on the first start with an empty database. Ignored afterwards. If unset, a random one is generated and logged.</td></tr>
+      <tr><td><code>SERVER_PORT</code></td><td><code>8080</code></td><td>HTTP port</td></tr>
+      <tr><td><code>SERVER_ADDRESS</code></td><td>all interfaces</td><td>Set to <code>127.0.0.1</code> behind a reverse proxy, so the backend is only reachable through it</td></tr>
+      <tr><td><code>SMEGSHOTS_TRASH_RETENTION</code></td><td><code>30d</code></td><td>How long trashed items stay restorable</td></tr>
+      <tr><td><code>SMEGSHOTS_UPLOAD_SESSION_TTL</code></td><td><code>7d</code></td><td>Idle time after which an unfinished resumable upload is discarded</td></tr>
+      <tr><td><code>SMEGSHOTS_TOKEN_IDLE_TIMEOUT</code></td><td><code>90d</code></td><td>A device or browser that did not talk to the server for this long has to sign in again</td></tr>
+      <tr><td><code>SMEGSHOTS_MAX_FAILED_LOGINS</code></td><td><code>10</code></td><td>Wrong passwords for one user name from one address before sign-in is refused for a while (five times as many for one user name from anywhere)</td></tr>
+      <tr><td><code>SMEGSHOTS_FAILED_LOGIN_WINDOW</code></td><td><code>15m</code></td><td>The time span those wrong passwords are counted in</td></tr>
+      <tr><td><code>SMEGSHOTS_LIBRARY_SCAN_INTERVAL</code></td><td><code>1h</code></td><td>How often external libraries are rescanned</td></tr>
+      <tr><td><code>SMEGSHOTS_CORS_ORIGINS</code></td><td>empty</td><td>Comma-separated origins, only needed when a browser app is served from a different origin</td></tr>
+      <tr><td><code>SMEGSHOTS_MAP_STYLE_URL</code></td><td><code>https://tiles.openfreemap.org/styles/dark</code></td><td>MapLibre style for the map background. Use another OpenFreeMap style (<code>liberty</code>, <code>bright</code>, <code>positron</code>, <code>fiord</code>) or your own tile server.</td></tr>
+      <tr><td><code>SMEGSHOTS_FFMPEG</code> / <code>SMEGSHOTS_FFPROBE</code></td><td><code>ffmpeg</code> / <code>ffprobe</code></td><td>Binary paths</td></tr>
+      <tr><td><code>SMEGSHOTS_EXIFTOOL</code></td><td><code>exiftool</code></td><td>Fallback for RAW previews (e.g. CR3)</td></tr>
+      <tr><td><code>SMEGSHOTS_RESTIC</code></td><td><code>restic</code></td><td>restic binary for backups (0.17+)</td></tr>
+      <tr><td><code>SMEGSHOTS_PG_DUMP</code></td><td><code>pg_dump</code></td><td>Used for the database dump in each backup. Must not be older than the server.</td></tr>
+      <tr><td><code>SMEGSHOTS_SSH_KEYGEN</code></td><td><code>ssh-keygen</code></td><td>Creates the server's SSH key for SFTP backups</td></tr>
+      <tr><td><code>SMEGSHOTS_TV_WIDTH</code> / <code>SMEGSHOTS_TV_HEIGHT</code></td><td><code>1280</code> / <code>720</code></td><td>Size of the images rendered for TV/cast receivers</td></tr>
+    </table>
+    </div>
+    <p>Durations accept Spring's format: <code>30d</code>, <code>12h</code>, <code>15m</code>.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="users">Users and roles</h2>
+    <ul>
+      <li>There is no self-registration. The <code>admin</code> account creates users on <em>Admin → Create user</em>
+        (username, display name, password of at least 8 characters, admin flag).</li>
+      <li>Every user has a separate library. Admins administer, but they don't browse other users' photos in the app.</li>
+      <li>Admins can rename users, toggle the admin role and reset passwords. A reset signs the user out on all devices.
+        The last admin can't be demoted.</li>
+      <li>Logins issue opaque bearer tokens, one per device. Browsers get them as an <code>HttpOnly</code>,
+        <code>SameSite=Lax</code> cookie. Logging out deletes the token on the server.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="uploading">Uploading</h2>
+    <h3>From the browser</h3>
+    <p>Click <em>Upload</em> or drop files anywhere on the timeline or an album page. Each file is hashed (SHA-256) in
+      the browser first, so files the server already has are recognised instantly. Up to three uploads run in parallel,
+      and you can close the dialog while they continue. Files dropped on an album page are added to that album.</p>
+    <p>Each file ends up with one of these results:</p>
+    <ul>
+      <li><strong>Stored</strong>: new content.</li>
+      <li><strong>Already present</strong>: identical bytes exist (deduplicated by hash).</li>
+      <li><strong>Deleted earlier on the server, skipped</strong>: you deleted this content on purpose, so it isn't re-imported. See <a href="#trash">tombstones</a>.</li>
+    </ul>
+    <h3>Capture date</h3>
+    <p>The server takes the capture date from the first source that has one: EXIF/XMP dates in photos or the
+      <code>creation_time</code> of videos, then the date the uploading client reports, then a date in the file name
+      (<code>IMG_20190501_100000</code>, <code>PXL_…</code>, <code>Screenshot_…</code>, …), then weaker embedded dates (GPS, IPTC, PNG), and
+      finally the file's modification time. If dates were imported wrong, an admin can run
+      <em>Admin → Maintenance → Re-read dates of uploads</em>.</p>
+    <h3>Large files and flaky links</h3>
+    <p>The resumable upload API accepts files in chunks of up to 256 MiB and can continue after a dropped
+      connection. The Android app uses it for videos. Behind nginx, see the <a href="install.html#reverse-proxy">proxy settings</a>.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="timeline">Timeline and filters</h2>
+    <ul>
+      <li>Photos and videos, newest first, grouped by local capture day. Items load as you scroll.</li>
+      <li><strong>Jump to month</strong> lists every month with photos and their counts. <em>Pick exact day…</em> goes down to a single day.</li>
+      <li><strong>Filters</strong>, combinable and remembered per browser tab:
+        <ul>
+          <li>Type: all, photos, videos</li>
+          <li>Rating: 1★+ to 4★+, 5★, unrated</li>
+          <li>Origin: all, uploads only, or one specific external library</li>
+        </ul>
+      </li>
+      <li><strong>Selection</strong>: <em>Select day</em>, or click the checkmark on tiles (shift-click for ranges). Then
+        rate, hide, add to an album or move to the trash in one go.</li>
+      <li>The timeline remembers where you were across reloads.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="viewer">Viewer and keyboard shortcuts</h2>
+    <p>The viewer shows the preview (or plays the original video, with seeking) and a details panel with file name,
+      capture time, camera, dimensions, duration, size, location, rating, source and albums. <em>Show all metadata</em>
+      lists every tag in the original file.</p>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Key</th><th>Action</th></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next item. In an album, a filtered list or a map place, it stays within that list.</td></tr>
+      <tr><td><kbd>1</kbd> … <kbd>5</kbd></td><td>Set the star rating</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Clear the rating</td></tr>
+      <tr><td><kbd>i</kbd></td><td>Toggle the details panel</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Back to the list</td></tr>
+    </table>
+    </div>
+
+    <!-- ================================================================ -->
+    <h2 id="albums">Albums</h2>
+    <p>Albums are personal collections that reference your items. An item can be in any number of albums. You can
+      rename an album, give it a description, choose any member as the cover, and remove items without touching them.
+      Deleting an album never deletes photos. <em>Add to album</em> in the viewer and in selection bars can also
+      create a new album on the spot.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="ratings">Ratings</h2>
+    <p>Every item can have 0 to 5 stars. When a photo is first stored, an existing rating is imported from XMP
+      (<code>xmp:Rating</code>) or the EXIF Rating tag, so Lightroom, darktable or digiKam ratings come along. From then on
+      the rating lives in the database. smegshots never writes into your files.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="hidden">Hidden items</h2>
+    <ul>
+      <li><em>Hide</em> is a single click, available in the viewer and in selection bars, and for whole albums.
+        Hidden items disappear from all normal views at once, with an undo toast.</li>
+      <li><em>Show hidden</em> in the top bar mixes hidden items back into every view, marked with an eye-off badge.
+        The toggle is local to the browser or device.</li>
+      <li>An optional <strong>PIN</strong> (4 to 12 digits) protects turning the toggle on. It's stored only on that device
+        (as an scrypt verifier in the browser, Keystore-backed on Android) and removed by logging out.</li>
+      <li>Items added to a hidden album become hidden themselves.</li>
+      <li>Partners never see hidden items or hidden albums.</li>
+    </ul>
+    <div class="note"><p>Hidden is a privacy convenience against shoulder-surfing, not encryption. Anyone with your
+      password, or with access to the server, can see hidden items.</p></div>
+
+    <!-- ================================================================ -->
+    <h2 id="trash">Trash and tombstones</h2>
+    <ul>
+      <li><em>Move to trash</em> keeps an item restorable for <code>SMEGSHOTS_TRASH_RETENTION</code> (30 days). An hourly job purges older ones.</li>
+      <li>Permanently deleting removes the files and leaves a <strong>tombstone</strong> (the hash), so a phone that
+        still has the photo won't upload it again.</li>
+      <li>Deleting on the server never deletes anything on your phone.</li>
+      <li>Items from external libraries can be trashed, which removes them from your views, but their files are never deleted.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="sharing">Partner sharing</h2>
+    <p>Under <em>Sharing</em> you can share your <strong>whole library read-only</strong> with another user on the same
+      server, typically your partner. No invitation is needed. The partner can:</p>
+    <ul>
+      <li>browse your timeline and your non-hidden albums on a separate page,</li>
+      <li>optionally <strong>show your items in their own timeline and map</strong>,</li>
+      <li>view, download originals and filter by your ratings.</li>
+    </ul>
+    <p>They can't rate, hide, trash, edit or add your items to albums. You can stop sharing at any time, and they can
+      leave. Trashed and hidden content is never shared.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="map">Map</h2>
+    <p>Everything in your timeline that carries GPS coordinates, including videos and items from partners shown in your
+      timeline. The server clusters markers per view. Click a cluster to list what was taken there, or a single marker
+      to open the viewer. The URL keeps the view, so links and reloads land in the same place.</p>
+    <p>The map needs WebGL. Its code is only loaded the first time you open the map.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="libraries">External libraries</h2>
+    <p>An admin can register an existing directory on the server for a user (<em>Admin → Add library</em>). It is
+      indexed in place:</p>
+    <ul>
+      <li>Files are <strong>never modified, moved or deleted</strong>. Read access is enough.</li>
+      <li>Thumbnails and previews go into the normal storage root.</li>
+      <li>Rescans run every <code>SMEGSHOTS_LIBRARY_SCAN_INTERVAL</code>, or on demand with <em>Rescan</em>. New files appear,
+        files that vanished or changed are dropped. Files moved within the library keep their edits and trash state.</li>
+      <li>Content that already exists (as an upload or elsewhere) is skipped as a duplicate. <em>View log</em> lists
+        duplicates and errors such as permission problems, and can copy them as text.</li>
+      <li>Dot-files, <code>@eaDir</code> (Synology) and <code>#recycle</code> are ignored.</li>
+      <li>The path must be absolute, outside the storage root and must not overlap another library.</li>
+      <li><em>Remove</em> drops the index and the thumbnails, never the files.</li>
+    </ul>
+    <p>Library items carry a small folder badge and can be filtered with the <em>Origin</em> selector.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="backup">Backup</h2>
+    <p>The admin page has a built-in, scheduled backup powered by <a href="https://restic.net">restic</a>: encrypted
+      (AES-256 + Poly1305) on your server before anything is uploaded, deduplicated and incremental.</p>
+    <h3>What a snapshot contains</h3>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Content</th><th>Included</th></tr>
+      <tr><td>Originals and edits of all users</td><td>always</td></tr>
+      <tr><td>Database dump (<code>pg_dump</code> custom format, taken right before each run)</td><td>on by default</td></tr>
+      <tr><td>Thumbnails and previews</td><td>on by default (saves hours of regeneration after a restore)</td></tr>
+      <tr><td>External libraries</td><td>opt-in per library</td></tr>
+    </table>
+    </div>
+    <h3>Destinations</h3>
+    <ul>
+      <li><strong>SFTP</strong>, e.g. a Hetzner Storage Box: host <code>uXXXXXX.your-storagebox.de</code>, port <code>23</code>. The server
+        generates its own SSH key and shows the one-liner that installs it. The host key is pinned on first contact.</li>
+      <li><strong>S3-compatible</strong>: Hetzner Object Storage, Backblaze B2, Wasabi, OVHcloud, IDrive e2, MinIO… Avoid
+        archive tiers such as Glacier, because restic needs to read its data.</li>
+      <li><strong>Backblaze B2</strong> native API, a <strong>restic REST server</strong>, a <strong>local directory</strong> (USB disk, NAS mount), or
+        <strong>any repository string</strong> restic accepts (<code>rclone:</code>, <code>azure:</code>, <code>gs:</code>, …) with extra environment variables.</li>
+    </ul>
+    <h3>Setting it up</h3>
+    <ol>
+      <li>Choose the destination and fill in its fields.</li>
+      <li>Set an encryption password (<em>Generate a password</em> makes a strong one). <strong>Store a copy outside the
+        server.</strong> Without it, the backup can't be restored, and smegshots never shows it again.</li>
+      <li>Save, then <em>Test connection</em>. "Connected. There is no repository yet" is the expected answer.</li>
+      <li>Set the schedule (time of day, weekdays), the keep rules (last N, daily, weekly, monthly, yearly, optional
+        prune) and a weekly <code>restic check</code> with an optional data sample.</li>
+      <li><em>Back up now</em>. The first run uploads everything, later runs only what changed. Progress, the snapshot
+        list and the repository size are shown on the admin page.</li>
+    </ol>
+    <div class="warn"><p>The backup settings are as powerful as a shell: restic options and environment variables can make
+      restic run other programs as the server's user. Only give the admin role to people you'd give that access.
+      Credentials are stored in the database in plain text, are passed to restic via its environment (never on the
+      command line), and are never returned by the API.</p></div>
+    <p>With the systemd unit, a <em>Directory on the server</em> destination must be writable for the service: add
+      <code>ReadWritePaths=/mnt/backup</code> in a drop-in.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="restore">Restore</h2>
+    <p>Restores use plain restic on the command line, on any machine, with no smegshots needed:</p>
+<pre><code>export RESTIC_REPOSITORY='sftp://u123456@u123456.your-storagebox.de:23/smegshots'
+export RESTIC_PASSWORD='your encryption password'
+restic snapshots
+
+# single files, or browse all snapshots as a filesystem
+restic restore latest --target /tmp/restore --include '/var/lib/smegshots/data/originals/&lt;user id&gt;/2026/05'
+restic mount /mnt/restic</code></pre>
+    <p>The server's SSH key isn't part of the backup. Log in to the Storage Box with its password, or install a key of your own first.</p>
+    <h3>Whole server, onto a fresh, stopped installation</h3>
+<pre><code>systemctl stop smegshots
+
+# 1. files back to their original paths
+restic restore latest --target /
+chown -R smegshots:smegshots /var/lib/smegshots/data
+
+# 2. database into an empty one
+sudo -u postgres dropdb --if-exists smegshots
+sudo -u postgres createdb -O smegshots smegshots
+pg_restore --no-owner --role=smegshots -U smegshots -h localhost -d smegshots \
+    /var/lib/smegshots/data/backup/database/smegshots.dump
+
+# 3. only if thumbnails were excluded from the backup: regenerate them after the start
+psql -U smegshots -h localhost -d smegshots -c 'update assets set has_thumbnail = false'
+
+systemctl start smegshots</code></pre>
+    <p>The restored database includes the backup settings, so backups continue to the same repository. For SFTP, install
+      the new server's public key at the destination again. <strong>Test a restore once</strong> after setting up backups.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="jobs">Background jobs</h2>
+    <p><em>Admin → Jobs</em> shows the server's background work with status, progress and duration: library scans,
+      capture-date re-reads, thumbnail backfills after start, hourly trash and upload purges, backups and checks. The
+      history is kept in memory and starts empty after a restart.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="security">Security model</h2>
+    <ul>
+      <li><strong>Authentication:</strong> username and password (bcrypt-hashed), opaque per-device tokens that are revoked on logout or password reset.</li>
+      <li><strong>Authorisation:</strong> every asset belongs to exactly one user. Requests for another user's assets answer
+        <code>404</code> unless a partner share exists, and shares are always read-only.</li>
+      <li><strong>Transport:</strong> plain HTTP is fine inside a trusted LAN or VPN. Use TLS everywhere else, and
+        <a href="install.html#mtls">mTLS</a> if the server is reachable from the internet.</li>
+      <li><strong>Process isolation:</strong> the provided systemd unit runs unprivileged with a read-only system,
+        hidden <code>/home</code>, private <code>/tmp</code> and only the storage root writable.</li>
+      <li><strong>Files:</strong> uploads are validated against their SHA-256 hash. Library files are only ever opened for reading.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="privacy">Privacy: what leaves your server</h2>
+    <p>Short answer: nothing, unless you configure it. In detail:</p>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Connection</th><th>When</th><th>What the other side learns</th></tr>
+      <tr><td>Map tiles (default <code>tiles.openfreemap.org</code>)</td><td>only when someone opens the map</td><td>The viewer's IP address, the visible map area and your server's address (browser <code>Origin</code> header). <strong>Never</strong> photos, thumbnails or coordinates: markers are drawn locally. Self-host tiles via <code>SMEGSHOTS_MAP_STYLE_URL</code> to avoid it entirely.</td></tr>
+      <tr><td>Backup destination</td><td>only if you set up a backup</td><td>restic-encrypted blobs. File names and directory structure are encrypted too.</td></tr>
+      <tr><td>Anything else</td><td>never</td><td>No telemetry, no update checks, no analytics, no crash reporting, no external fonts or CDNs.</td></tr>
+    </table>
+    </div>
+    <p>No machine learning runs on your photos: no face recognition, no object detection, no OCR.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="android">Android app</h2>
+    <p>A separate Android app talks to the same server. It is closed source and free of charge. The server and web app
+      are fully usable without it. Its <a href="privacy.html">privacy policy</a> is on this site.</p>
+    <ul>
+      <li>Automatic backup of the camera folder, including the initial backfill. Wi-Fi only, optionally only while charging.</li>
+      <li>Per-item backup badges, a backup status screen, and "free up space" for items that are verified on the server.</li>
+      <li>Offline browsing from a local thumbnail and metadata cache.</li>
+      <li>Client certificate support for mTLS setups.</li>
+      <li>Albums, ratings, hidden items, map, slideshows and casting to a TV.</li>
+    </ul>
+
+    <!-- ================================================================ -->
+    <h2 id="api">REST API</h2>
+    <p>Everything the web app does goes through a documented JSON API under <code>/api/v1</code>. The full reference is
+      <code>docs/API.md</code> in the repository. Authenticate once and send the token as a bearer header:</p>
+<pre><code>SERVER=https://photos.example.com
+TOKEN=$(curl -s "$SERVER/api/v1/auth/login" -H 'content-type: application/json' \
+  -d '{"username":"you","password":"…","deviceName":"script"}' | jq -r .token)
+
+# newest 20 items
+curl -s -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/assets?limit=20" | jq '.items[] | {fileName, takenAt, rating}'
+
+# all 5-star photos
+curl -s -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/assets?rating=5&amp;kind=photo&amp;limit=1000" | jq -r '.items[].id'
+
+# upload a file
+f=IMG_0001.jpg
+curl -s -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/assets" \
+  -F "metadata={\"checksum\":\"$(sha256sum "$f" | cut -d' ' -f1)\",\"fileName\":\"$f\",\"mimeType\":\"image/jpeg\"};type=application/json" \
+  -F "file=@$f"
+
+# download an original
+curl -s -OJ -H "Authorization: Bearer $TOKEN" "$SERVER/api/v1/assets/&lt;id&gt;/original"</code></pre>
+    <p>Main resource groups:</p>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Area</th><th>Endpoints</th></tr>
+      <tr><td>Auth and profile</td><td><code>/auth/login</code>, <code>/auth/logout</code>, <code>/me</code>, <code>/me/password</code>, <code>/me/stats</code></td></tr>
+      <tr><td>Assets</td><td><code>/assets</code>, <code>/assets/days</code>, <code>/assets/{id}</code> with <code>/original</code>, <code>/preview</code>, <code>/thumbnail</code>, <code>/metadata</code>; <code>/assets/check</code>, <code>/assets/rating</code>, <code>/assets/hide</code>, <code>/assets/trash</code>, <code>/assets/restore</code>, <code>/assets/delete</code></td></tr>
+      <tr><td>Uploads</td><td><code>POST /assets</code> (single request), resumable upload sessions for large files</td></tr>
+      <tr><td>Albums</td><td><code>/albums</code>, <code>/albums/{id}/assets</code>, hide/unhide</td></tr>
+      <tr><td>Map</td><td><code>/assets/map</code>, <code>/assets/map/items</code></td></tr>
+      <tr><td>Trash</td><td><code>/trash</code></td></tr>
+      <tr><td>Sharing</td><td><code>/sharing/partners</code>, <code>/sharing/incoming</code>, <code>/shared/{ownerId}/…</code></td></tr>
+      <tr><td>Sync</td><td><code>/sync/changes</code>: a change feed for offline clients</td></tr>
+      <tr><td>Admin</td><td><code>/admin/users</code>, <code>/admin/libraries</code>, <code>/admin/backup</code>, <code>/admin/jobs</code></td></tr>
+    </table>
+    </div>
+    <p>Errors are always <code>{"error": "NOT_FOUND", "message": "…"}</code> with the matching HTTP status.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="formats">Supported formats</h2>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Kind</th><th>Formats</th><th>Notes</th></tr>
+      <tr><td>Photos</td><td>JPEG, PNG, WebP, GIF</td><td>Thumbnails, previews and EXIF/XMP metadata</td></tr>
+      <tr><td>Camera RAW</td><td>NEF, NRW, CR2, CR3, ARW, RAF, ORF, RW2, PEF, SRW, DNG and more</td><td>Stored untouched. Previews come from the JPEG embedded by the camera (CR3 needs <code>exiftool</code>).</td></tr>
+      <tr><td>Video</td><td>MP4, M4V, MOV, 3GP, MKV, WebM, AVI, MTS, M2TS</td><td>Thumbnail, duration and dimensions via ffmpeg. The original is played back, never transcoded, so the browser must support the codec.</td></tr>
+    </table>
+    </div>
+    <p>Any <code>image/*</code> or <code>video/*</code> file can be uploaded and is stored. Formats the server can't decode just get no thumbnail.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <h3>Where are the logs?</h3>
+<pre><code>journalctl -u smegshots -f            # systemd
+docker compose logs -f smegshots      # Docker</code></pre>
+    <h3>I forgot the admin password</h3>
+    <p><code>SMEGSHOTS_ADMIN_PASSWORD</code> only applies to an empty database. If another admin exists, they can reset
+      it. Otherwise, set a new BCrypt hash directly in the database:</p>
+<pre><code>HASH=$(htpasswd -nbBC 10 x 'new-password' | cut -d: -f2 | sed 's/^\$2y/\$2a/')
+psql -U smegshots -h localhost smegshots -c "update users set password_hash = '{bcrypt}$HASH' where username = 'admin'"</code></pre>
+    <h3>Videos have no thumbnails</h3>
+    <p><code>ffmpeg</code>/<code>ffprobe</code> aren't on the PATH of the service. Install them or set <code>SMEGSHOTS_FFMPEG</code> and
+      <code>SMEGSHOTS_FFPROBE</code>. Thumbnails are generated for missing items a minute after each start.</p>
+    <h3>CR3 (or another RAW) has no preview</h3>
+    <p>Install <code>exiftool</code> (<code>perl-image-exiftool</code> on Arch, <code>libimage-exiftool-perl</code> on Debian). Every library scan retries missing previews.</p>
+    <h3>Library scan says "Permission denied"</h3>
+    <p>The <code>smegshots</code> user needs <code>r</code> on files and <code>rx</code> on directories: <code>setfacl -R -m u:smegshots:rX /path</code>.
+      Below <code>/home</code>, also set <code>ProtectHome=read-only</code> in a drop-in. In Docker, check that the directory is mounted into the container.</p>
+    <h3>Uploads of big videos fail behind nginx</h3>
+    <p>Set <code>client_max_body_size 300m;</code>, <code>proxy_request_buffering off;</code> and <code>proxy_read_timeout 300s;</code> in the server block.</p>
+    <h3>Writes outside <code>/var/lib/smegshots</code> fail with "Read-only file system"</h3>
+    <p>That's <code>ProtectSystem=strict</code> doing its job. Re-run <code>deploy/install.sh</code> after changing the storage root, or add
+      <code>ReadWritePaths=</code> in a drop-in.</p>
+    <h3>Backup: "pg_dump: server version mismatch"</h3>
+    <p><code>pg_dump</code> must be at least as new as the PostgreSQL server. Install the matching client, or point <code>SMEGSHOTS_PG_DUMP</code> at it.</p>
+    <h3>Backup: SFTP host key changed</h3>
+    <p>The host key is pinned in <code>&lt;storage root&gt;/backup/ssh/known_hosts</code>. If the change is legitimate, delete that file.</p>
+    <h3>Dates are wrong</h3>
+    <p>Run <em>Admin → Maintenance → Re-read dates of uploads</em>, or <em>Re-read dates</em> on a library. The server reads EXIF,
+      XMP, QuickTime and file-name dates again.</p>
+
+    <!-- ================================================================ -->
+    <h2 id="faq">FAQ</h2>
+    <h3>Is there a hosted version?</h3>
+    <p>No. smegshots is software you run yourself. Nobody else has a copy of your photos.</p>
+    <h3>Does it modify my files?</h3>
+    <p>Never. Uploads are written once and never rewritten, external libraries are opened read-only, ratings and edits
+      live in the database and the storage root.</p>
+    <h3>Can I migrate away?</h3>
+    <p>Yes. Your originals are ordinary files below <code>originals/&lt;user id&gt;/&lt;year&gt;/&lt;month&gt;</code> with their
+      original names and metadata, and albums and ratings are in a documented PostgreSQL schema and API.</p>
+    <h3>Does it need internet access?</h3>
+    <p>No. Without internet, only the map background is missing (unless you self-host tiles) and remote backup destinations are unreachable.</p>
+    <h3>How does it compare to Immich or PhotoPrism?</h3>
+    <p>smegshots is deliberately smaller: no ML stack, no Redis, no microservices. One JVM process and PostgreSQL,
+      byte-exact storage, read-only libraries and built-in restic backups. If you want face recognition, use one of those.</p>
+    <h3>What license?</h3>
+    <p>The backend and the web app are GPL-3.0. The Android app is a separate, closed-source, free client.</p>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>smegshots · GPL-3.0</span>
+    <span><a href="./">Home</a> · <a href="quickstart.html">Quickstart</a> · <a href="install.html">Install</a></span>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

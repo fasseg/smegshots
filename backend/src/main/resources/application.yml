@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: smegshots
+  datasource:
+    url: ${SMEGSHOTS_DB_URL:jdbc:postgresql://localhost:5432/smegshots}
+    username: ${SMEGSHOTS_DB_USER:smegshots}
+    password: ${SMEGSHOTS_DB_PASSWORD:smegshots}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 20GB
+      max-request-size: 20GB
+      file-size-threshold: 1MB
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  tomcat:
+    max-swallow-size: -1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+smegshots:
+  storage:
+    root: ${SMEGSHOTS_STORAGE_ROOT:./data}
+  trash:
+    retention: ${SMEGSHOTS_TRASH_RETENTION:30d}
+  media:
+    ffmpeg-path: ${SMEGSHOTS_FFMPEG:ffmpeg}
+    ffprobe-path: ${SMEGSHOTS_FFPROBE:ffprobe}
+    exiftool-path: ${SMEGSHOTS_EXIFTOOL:exiftool}
+    thumbnail-size: 400
+    preview-size: 1600
+    # Cast receivers like the Chromecast Ultra display photos at most at 1280x720.
+    tv-width: ${SMEGSHOTS_TV_WIDTH:1280}
+    tv-height: ${SMEGSHOTS_TV_HEIGHT:720}
+  admin:
+    initial-password: ${SMEGSHOTS_ADMIN_PASSWORD:}
+  auth:
+    # A device or browser that did not talk to the server for this long has to sign in again.
+    token-idle-timeout: ${SMEGSHOTS_TOKEN_IDLE_TIMEOUT:90d}
+    # Wrong passwords for one user name from one address before further tries are refused for a while.
+    max-failed-logins: ${SMEGSHOTS_MAX_FAILED_LOGINS:10}
+    failed-login-window: ${SMEGSHOTS_FAILED_LOGIN_WINDOW:15m}
+  cors:
+    allowed-origins: ${SMEGSHOTS_CORS_ORIGINS:}
+  libraries:
+    scan-interval: ${SMEGSHOTS_LIBRARY_SCAN_INTERVAL:1h}
+  uploads:
+    session-ttl: ${SMEGSHOTS_UPLOAD_SESSION_TTL:7d}
+  backup:
+    restic-path: ${SMEGSHOTS_RESTIC:restic}
+    pg-dump-path: ${SMEGSHOTS_PG_DUMP:pg_dump}
+    ssh-keygen-path: ${SMEGSHOTS_SSH_KEYGEN:ssh-keygen}
+  map:
+    # MapLibre style of the map background. The web and Android apps load it from this address themselves.
+    style-url: "${SMEGSHOTS_MAP_STYLE_URL:https://tiles.openfreemap.org/styles/dark}"

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quickstart · smegshots</title>
+  <meta name="description" content="Run smegshots with Docker Compose in five minutes.">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="">smegshots</a>
+    <nav>
+      <a href="./#features">Features</a>
+      <a href="./#screenshots">Screenshots</a>
+      <a class="active" href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="docs.html">Docs</a>
+      <a class="gh" href="https://github.com/fasseg/smegshots">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="docs">
+  <aside>
+    <h4>Quickstart</h4>
+    <a href="#prereq">Prerequisites</a>
+    <a href="#steps">Five steps</a>
+    <a href="#library">Add an existing photo folder</a>
+    <a href="#next">Where to go next</a>
+    <h4>More</h4>
+    <a href="install.html">Installation</a>
+    <a href="docs.html">Documentation</a>
+  </aside>
+
+  <article>
+    <h1>Quickstart</h1>
+    <p class="lead">From <code>git clone</code> to your first photo in about five minutes, using Docker Compose.
+      For a bare-metal install with systemd, see <a href="install.html#systemd">Installation</a>.</p>
+
+    <h2 id="prereq">Prerequisites</h2>
+    <ul>
+      <li>A Linux machine you control: a NAS, a homelab VM or an old laptop.</li>
+      <li>Docker Engine with the Compose plugin (<code>docker compose version</code> should work). Podman with <code>podman compose</code> works too.</li>
+      <li><code>git</code>, about 2 GB of RAM for the build, and disk space for your photos.</li>
+    </ul>
+
+    <h2 id="steps">Five steps</h2>
+    <ol class="steps">
+      <li>
+        <strong>Get the source</strong>
+<pre><code>git clone https://github.com/fasseg/smegshots.git
+cd smegshots</code></pre>
+      </li>
+      <li>
+        <strong>Set the passwords</strong>
+        <p>Compose reads them from a <code>.env</code> file next to <code>compose.yaml</code>. The admin password is only used to
+          create the <code>admin</code> user on the very first start; change it later in the web app.</p>
+<pre><code>cat &gt; .env &lt;&lt;EOF
+SMEGSHOTS_ADMIN_PASSWORD=$(openssl rand -base64 18)
+SMEGSHOTS_DB_PASSWORD=$(openssl rand -hex 24)
+EOF
+chmod 600 .env
+cat .env   # note the admin password</code></pre>
+      </li>
+      <li>
+        <strong>Build and start</strong>
+        <p>The first build compiles the web app and the backend inside Docker and takes a few minutes. Later starts are instant.</p>
+<pre><code>docker compose up -d --build
+docker compose logs -f smegshots   # wait for "Started SmegshotsApplication"</code></pre>
+        <p>Check that it's healthy:</p>
+<pre><code>curl -s http://localhost:8080/actuator/health
+# {"groups":["liveness","readiness"],"status":"UP"}</code></pre>
+      </li>
+      <li>
+        <strong>Log in and create your user</strong>
+        <p>Open <code>http://&lt;your-server&gt;:8080</code>, sign in as <code>admin</code> with the password from <code>.env</code>, go to
+          <em>Admin → Create user</em> and create an account for yourself (and one for everyone else in the household).
+          Every user gets their own library. Use the admin account only for administration.</p>
+      </li>
+      <li>
+        <strong>Upload something</strong>
+        <p>Log in as your new user and drag photos or videos anywhere onto the timeline, or click <em>Upload</em>.
+          Capture dates, camera models, GPS positions and ratings are read from the files. Duplicates are recognised by their SHA-256 hash and skipped.</p>
+      </li>
+    </ol>
+
+    <div class="note">
+      <p><strong>Where's my data?</strong> Originals, thumbnails and previews are in <code>./data</code> next to
+        <code>compose.yaml</code>. The database is in the Docker volume <code>pgdata</code>. Back up both, or let
+        smegshots do it for you with <a href="docs.html#backup">restic</a>.</p>
+    </div>
+
+    <h2 id="library">Add an existing photo folder (optional)</h2>
+    <p>You probably already have years of photos in a directory somewhere. smegshots can index it in place,
+      <strong>read-only</strong>: files are never modified, moved or deleted. First make the directory visible to the
+      container with a <code>compose.override.yaml</code>:</p>
+<pre><code>cat &gt; compose.override.yaml &lt;&lt;'EOF'
+services:
+  smegshots:
+    volumes:
+      - /srv/nas/photos:/libraries/photos:ro
+EOF
+docker compose up -d</code></pre>
+    <p>Then, as admin, open <em>Admin → Add library</em>, pick the owner, give it a name and enter the path as seen
+      from inside the container: <code>/libraries/photos</code>. The first scan starts right away. Progress shows up under <em>Jobs</em>.</p>
+
+    <h2 id="next">Where to go next</h2>
+    <div class="cards">
+      <a class="card" href="install.html#reverse-proxy"><h3>Put it behind nginx →</h3><p>HTTPS, upload limits and timeouts that work for multi-GB videos.</p></a>
+      <a class="card" href="install.html#mtls"><h3>Lock it down with mTLS →</h3><p>Only devices with your client certificate get in from the internet.</p></a>
+      <a class="card" href="docs.html#backup"><h3>Set up backups →</h3><p>Encrypted restic snapshots to a Storage Box, S3 or a USB disk.</p></a>
+      <a class="card" href="docs.html#config"><h3>Configuration reference →</h3><p>Every environment variable, with defaults.</p></a>
+    </div>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>smegshots · GPL-3.0</span>
+    <span><a href="./">Home</a> · <a href="install.html">Install</a> · <a href="docs.html">Docs</a></span>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

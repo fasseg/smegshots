@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>smegshots: self-hosted photo library for people who own their hardware</title>
+  <meta name="description" content="smegshots is a self-hosted, on-prem photo and video library. Spring Boot and PostgreSQL backend, React web app, byte-exact originals on your own disk, restic backups, mTLS. GPL-3.0.">
+  <meta property="og:title" content="smegshots: your photos, your disk, your rules">
+  <meta property="og:description" content="Self-hosted photo and video library for the home server. No cloud, no tracking, no AI.">
+  <meta property="og:image" content="assets/screenshots/timeline.webp">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="">smegshots</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a href="install.html">Install</a>
+      <a href="docs.html">Docs</a>
+      <a class="gh" href="https://github.com/fasseg/smegshots">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="eyebrow">$ systemctl start smegshots</span>
+    <h1>Your photos. <span class="grad">Your disk.</span> Your rules.</h1>
+    <p class="lead">
+      smegshots is a self-hosted photo and video library for the box under your desk.
+      Originals stay byte-exact on your own filesystem, metadata lives in your own PostgreSQL,
+      and nothing leaves your network unless you tell it to. No cloud account, no telemetry,
+      no AI looking at your photos.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="quickstart.html">Get running in 5 minutes →</a>
+      <a class="btn" href="https://github.com/fasseg/smegshots">View source</a>
+      <a class="btn" href="docs.html">Read the docs</a>
+    </div>
+    <a class="shot hero-shot" href="assets/screenshots/timeline.webp" style="display:block">
+      <img src="assets/screenshots/timeline.webp" alt="The smegshots timeline: photos grouped by day, with rating, type and origin filters" width="2160" height="1350">
+    </a>
+    <div class="badges" style="margin-top:18px">
+      <span class="badge">GPL-3.0</span>
+      <span class="badge">Java 25 · Spring Boot</span>
+      <span class="badge">PostgreSQL</span>
+      <span class="badge">React · TypeScript</span>
+      <span class="badge">Docker or bare systemd</span>
+      <span class="badge">restic</span>
+      <span class="badge">ffmpeg · exiftool</span>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Built for people who run their own servers</h2>
+      <p>If you already have a NAS, a homelab or an old ThinkPad running Arch in a closet, you
+        don't need another subscription to look at your own pictures.</p>
+    </div>
+    <div class="manifesto">
+      <div><strong>On-prem, period.</strong><span>There is no hosted service and there never will be. You run it, you own it.</span></div>
+      <div><strong>Boring storage.</strong><span>Originals are stored untouched as plain files below <code>originals/&lt;user&gt;/&lt;year&gt;/&lt;month&gt;</code>. <code>ls</code> still works if smegshots doesn't.</span></div>
+      <div><strong>No lock-in.</strong><span>Standard PostgreSQL, a documented REST API and files on disk. Walk away whenever you like.</span></div>
+      <div><strong>Not always online? Fine.</strong><span>Built for a home server that is only reachable on the LAN, over a VPN, or behind nginx with client certificates.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Features</h2>
+      <p>Everything you'd expect from a photo library, and nothing that phones home.</p>
+    </div>
+    <div class="features">
+      <div class="feature"><div class="ico">timeline</div><h3>Timeline by day and month</h3><p>Fast, infinite timeline grouped by capture day. "Jump to month" or pick an exact day. Filter by photos or videos, by star rating and by origin.</p></div>
+      <div class="feature"><div class="ico">sha256</div><h3>Byte-exact originals</h3><p>Uploads are stored exactly as they arrived, deduplicated by SHA-256. Thumbnails and previews are generated next to them, never instead of them.</p></div>
+      <div class="feature"><div class="ico">read-only</div><h3>Read-only external libraries</h3><p>Point smegshots at an existing photo directory on your NAS. It gets indexed in place and is never modified, moved or deleted. Rescans pick up new files.</p></div>
+      <div class="feature"><div class="ico">raw · video</div><h3>Photos, videos and RAW</h3><p>JPEG, PNG, WebP and videos (thumbnails and metadata via ffmpeg, playback of the original, no transcoding). Camera RAW (NEF, CR2, CR3, ARW, RAF, ORF, RW2, DNG and more) is stored untouched and previewed from the embedded JPEG.</p></div>
+      <div class="feature"><div class="ico">gps</div><h3>Map</h3><p>Everything with GPS coordinates on a MapLibre map, clustered with thumbnails. Coordinates never leave your server. Point the tiles at your own tile server if you like.</p></div>
+      <div class="feature"><div class="ico">★ 0–5</div><h3>Ratings and albums</h3><p>0–5 stars with keyboard shortcuts (<kbd>1</kbd>–<kbd>5</kbd>), imported from XMP/EXIF on first upload. Albums with covers and descriptions.</p></div>
+      <div class="feature"><div class="ico">pin</div><h3>Hidden items</h3><p>Hide photos or whole albums with one click. An optional PIN, kept only on that device, guards the "Show hidden" toggle. Partners never see hidden content.</p></div>
+      <div class="feature"><div class="ico">users</div><h3>Multi-user and partner sharing</h3><p>Separate libraries per user, created by an admin. Share your whole library read-only with a partner, who can optionally see it mixed into their own timeline.</p></div>
+      <div class="feature"><div class="ico">30d</div><h3>Trash with retention</h3><p>Deleted items stay restorable for 30 days (configurable). Tombstones stop a phone from uploading something you deleted on purpose.</p></div>
+      <div class="feature"><div class="ico">restic</div><h3>Encrypted restic backups</h3><p>Built-in, scheduled restic backups of originals, the database dump and selected libraries to SFTP (Hetzner Storage Box), S3, B2, a REST server or a local disk. Keep rules and integrity checks included.</p></div>
+      <div class="feature"><div class="ico">systemd</div><h3>Hardened by default</h3><p>A systemd unit with <code>ProtectSystem=strict</code>, <code>NoNewPrivileges</code> and friends. An optional nginx mTLS guide so that nothing on the internet reaches the app without a client certificate.</p></div>
+      <div class="feature"><div class="ico">chunked</div><h3>Resumable uploads</h3><p>Drag and drop in the browser, or a chunked, resumable upload API that survives flaky connections and multi-GB videos.</p></div>
+      <div class="feature"><div class="ico">android</div><h3>Android companion app</h3><p>A separate Android app backs up the camera roll automatically (Wi-Fi only, optionally only while charging), supports client certificates and works offline from a local cache.</p></div>
+      <div class="feature"><div class="ico">/api/v1</div><h3>Documented REST API</h3><p>Every feature of the web app is a plain JSON API with bearer tokens. Script it with <code>curl</code> and <code>jq</code>, or write your own client.</p></div>
+      <div class="feature"><div class="ico">!ai</div><h3>Deliberately absent</h3><p>No face recognition, no "AI" tagging, no semantic search, no analytics, no ads, no upsell. It's a photo library, not a data pipeline.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>Screenshots</h2>
+      <p>The web app, running against a demo library. Click any image to enlarge it.</p>
+    </div>
+
+    <div class="split" style="margin-bottom:64px">
+      <a class="shot hero-shot" href="assets/screenshots/viewer.webp"><img src="assets/screenshots/viewer.webp" alt="Photo viewer with the details panel: camera, dimensions, location, rating and albums" loading="lazy"></a>
+      <div>
+        <h3>A viewer that shows you the facts</h3>
+        <ul class="checks">
+          <li>Capture date, camera, dimensions, size and GPS position at a glance</li>
+          <li>Rate with <kbd>1</kbd>–<kbd>5</kbd>, step through with the arrow keys</li>
+          <li>"Show all metadata" lists every EXIF, XMP and maker-note tag in the file</li>
+          <li>Download the untouched original with one click</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="split reverse" style="margin-bottom:64px">
+      <div>
+        <h3>Where was that again?</h3>
+        <ul class="checks">
+          <li>Photos and videos clustered on a vector map</li>
+          <li>Clicking a marker lists everything taken there</li>
+          <li>Map tiles come from OpenFreeMap or your own tile server</li>
+          <li>Your photos and coordinates never go to the map provider</li>
+        </ul>
+      </div>
+      <a class="shot hero-shot" href="assets/screenshots/map.webp"><img src="assets/screenshots/map.webp" alt="Map page with clustered photo markers across Europe" loading="lazy"></a>
+    </div>
+
+    <div class="gallery">
+      <figure>
+        <a class="shot" href="assets/screenshots/albums.webp"><img src="assets/screenshots/albums.webp" alt="Albums overview" loading="lazy"></a>
+        <figcaption><strong>Albums.</strong> Covers, descriptions, item counts. Deleting an album never deletes photos.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screenshots/album.webp"><img src="assets/screenshots/album.webp" alt="An album page" loading="lazy"></a>
+        <figcaption><strong>Album view.</strong> The same day-grouped grid, with its own rating filter.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screenshots/jump.webp"><img src="assets/screenshots/jump.webp" alt="Jump to month dialog" loading="lazy"></a>
+        <figcaption><strong>Jump to month.</strong> Ten years of photos, two clicks away.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screenshots/backup.webp"><img src="assets/screenshots/backup.webp" alt="Backup settings on the admin page" loading="lazy"></a>
+        <figcaption><strong>restic backup.</strong> Encrypted, deduplicated and scheduled, set up from the admin page.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screenshots/admin.webp"><img src="assets/screenshots/admin.webp" alt="External libraries on the admin page" loading="lazy"></a>
+        <figcaption><strong>External libraries.</strong> Index existing directories read-only, with scan logs and rescans.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screenshots/sharing.webp"><img src="assets/screenshots/sharing.webp" alt="Partner sharing page" loading="lazy"></a>
+        <figcaption><strong>Partner sharing.</strong> Read-only, revocable, and hidden items stay hidden.</figcaption>
+      </figure>
+    </div>
+
+    <div class="split" style="margin-top:64px">
+      <div>
+        <h3>Works fine on a phone browser too</h3>
+        <p class="muted">The web app is responsive, so you can browse the whole library from any device on
+          your network or VPN without installing anything.</p>
+      </div>
+      <a class="shot phone" href="assets/screenshots/mobile.webp"><img src="assets/screenshots/mobile.webp" alt="Timeline on a narrow mobile screen" loading="lazy"></a>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="quickstart">
+  <div class="wrap split">
+    <div>
+      <h2>Up and running in one command</h2>
+      <p class="muted">Docker Compose builds one image with the API and the web app, next to a PostgreSQL container.
+        Prefer bare metal? There's an <a href="install.html#systemd">installer for systemd hosts</a> too.</p>
+      <p><a class="btn primary" href="quickstart.html">Full quickstart →</a></p>
+    </div>
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i><span>you@homelab: ~</span></div>
+<pre><code><span class="p">$ </span>git clone https://github.com/fasseg/smegshots.git
+<span class="p">$ </span>cd smegshots
+<span class="p">$ </span>export SMEGSHOTS_ADMIN_PASSWORD='pick-something-long'
+<span class="p">$ </span>export SMEGSHOTS_DB_PASSWORD="$(openssl rand -hex 24)"
+<span class="p">$ </span>docker compose up -d --build
+<span class="c"># open http://&lt;your-server&gt;:8080 and log in as "admin"</span></code></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What's in the box</h2>
+    </div>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Component</th><th>Stack</th><th>License</th></tr>
+      <tr><td>Backend</td><td>Java 25, Spring Boot, Spring Security, Spring Data JPA, Flyway, PostgreSQL 15+, ffmpeg, exiftool, restic</td><td>GPL-3.0</td></tr>
+      <tr><td>Web app</td><td>React 19, TypeScript, Vite, TanStack Query, MapLibre GL</td><td>GPL-3.0</td></tr>
+      <tr><td>Android app</td><td>Kotlin, Jetpack Compose. Distributed separately as a free client.</td><td>Proprietary, free of charge</td></tr>
+    </table>
+    </div>
+    <div class="cards">
+      <a class="card" href="quickstart.html"><h3>Quickstart →</h3><p>Docker Compose on any Linux box, in five minutes.</p></a>
+      <a class="card" href="install.html"><h3>Installation →</h3><p>Docker, bare-metal systemd on Arch (or anything else), nginx, TLS, mTLS.</p></a>
+      <a class="card" href="docs.html"><h3>Documentation →</h3><p>Configuration, libraries, backups, restores, sharing, the API and troubleshooting.</p></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>smegshots · backend and web app licensed under the GPL-3.0 · no cookies, no trackers on this site either</span>
+    <span><a href="https://github.com/fasseg/smegshots">Source</a> · <a href="https://github.com/fasseg/smegshots/issues">Issues</a> · <a href="docs.html#api">API</a></span>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

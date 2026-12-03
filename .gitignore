@@ -1,0 +1,8 @@
+.idea/
+.vscode/
+*.log
+certs/
+/dist/
+/test-read-only-library/
+# personal deploy wrappers (deploy.sh is the generic one)
+/deploy/deploy_*.sh

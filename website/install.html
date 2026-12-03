@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installation · smegshots</title>
+  <meta name="description" content="Install smegshots with Docker Compose or as a hardened systemd service, behind nginx with TLS and optional client certificates.">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="">smegshots</a>
+    <nav>
+      <a href="./#features">Features</a>
+      <a href="./#screenshots">Screenshots</a>
+      <a href="quickstart.html">Quickstart</a>
+      <a class="active" href="install.html">Install</a>
+      <a href="docs.html">Docs</a>
+      <a class="gh" href="https://github.com/fasseg/smegshots">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="docs">
+  <aside>
+    <h4>Installation</h4>
+    <a href="#requirements">Requirements</a>
+    <a href="#docker">Option A: Docker Compose</a>
+    <a href="#systemd">Option B: systemd (bare metal)</a>
+    <a href="#postgres">PostgreSQL setup</a>
+    <a href="#build">Building from source</a>
+    <a href="#storage">Storage location</a>
+    <a href="#reverse-proxy">nginx and HTTPS</a>
+    <a href="#mtls">Client certificates (mTLS)</a>
+    <a href="#updating">Updating</a>
+    <a href="#uninstall">Uninstalling</a>
+    <h4>More</h4>
+    <a href="quickstart.html">Quickstart</a>
+    <a href="docs.html">Documentation</a>
+  </aside>
+
+  <article>
+    <h1>Installation</h1>
+    <p class="lead">smegshots is one Spring Boot jar that serves both the REST API and the web app, plus a PostgreSQL
+      database. Run it in Docker, or as a plain systemd service with no containers at all.</p>
+
+    <h2 id="requirements">Requirements</h2>
+    <div class="table-wrap">
+    <table>
+      <tr><th>Component</th><th>Version</th><th>Needed for</th></tr>
+      <tr><td>Java runtime</td><td>25 or newer</td><td>running the server</td></tr>
+      <tr><td>PostgreSQL</td><td>15 or newer</td><td>metadata, users, albums (the schema is created and migrated automatically by Flyway)</td></tr>
+      <tr><td><code>ffmpeg</code>, <code>ffprobe</code></td><td>any recent</td><td>video thumbnails, duration and dimensions (photos work without it)</td></tr>
+      <tr><td><code>exiftool</code></td><td>optional</td><td>previews of RAW formats the built-in parser can't handle, notably Canon CR3</td></tr>
+      <tr><td><code>restic</code></td><td>0.17 or newer, optional</td><td>the built-in backup</td></tr>
+      <tr><td><code>ssh</code>, <code>ssh-keygen</code></td><td>optional</td><td>SFTP backup destinations</td></tr>
+      <tr><td><code>pg_dump</code></td><td>not older than the DB server, optional</td><td>the database dump inside each backup</td></tr>
+      <tr><td>JDK 25, Maven 3.9, Node 22+</td><td></td><td>only for building from source outside Docker</td></tr>
+    </table>
+    </div>
+    <p>The Docker image contains all of the above. On bare metal you install them with your package manager.</p>
+
+    <h2 id="docker">Option A: Docker Compose</h2>
+    <p>The repository ships a multi-stage <code>Dockerfile</code> (web app build, backend build, slim JRE runtime with
+      ffmpeg, exiftool, restic, openssh and <code>pg_dump</code> 18) and a <code>compose.yaml</code> with PostgreSQL 18.</p>
+<pre><code>git clone https://github.com/fasseg/smegshots.git
+cd smegshots
+cat &gt; .env &lt;&lt;EOF
+SMEGSHOTS_ADMIN_PASSWORD=$(openssl rand -base64 18)
+SMEGSHOTS_DB_PASSWORD=$(openssl rand -hex 24)
+EOF
+chmod 600 .env
+docker compose up -d --build</code></pre>
+    <p>What you get:</p>
+    <ul>
+      <li>Port <code>8080</code> with the web app and <code>/api/v1</code>.</li>
+      <li><code>./data</code> mounted at <code>/data</code>: originals, derivatives, upload temp files, backup state.</li>
+      <li>The named volume <code>pgdata</code> for PostgreSQL.</li>
+    </ul>
+    <p>Customise it with a <code>compose.override.yaml</code> instead of editing <code>compose.yaml</code>, so updates stay conflict-free:</p>
+<pre><code>services:
+  smegshots:
+    ports: !override
+      - "127.0.0.1:8080:8080"        # only reachable through a local reverse proxy
+    environment:
+      SMEGSHOTS_TRASH_RETENTION: 60d
+      SMEGSHOTS_MAP_STYLE_URL: https://tiles.openfreemap.org/styles/liberty
+    volumes:
+      - /srv/nas/photos:/libraries/photos:ro   # read-only external library</code></pre>
+    <p>All settings are listed in the <a href="docs.html#config">configuration reference</a>.</p>
+
+    <h2 id="systemd">Option B: systemd, no containers</h2>
+    <p>The <code>deploy/</code> directory contains an installer for Arch Linux hosts and a deploy script that
+      builds on your workstation and ships the jar over SSH. The unit runs as an unprivileged <code>smegshots</code>
+      user with <code>ProtectSystem=strict</code>, <code>ProtectHome=true</code>, <code>PrivateTmp</code>,
+      <code>NoNewPrivileges</code> and only <code>/var/lib/smegshots</code> writable.</p>
+
+    <h3>Arch Linux</h3>
+<pre><code># on the server, once
+sudo pacman -S --needed jre-openjdk ffmpeg perl-image-exiftool postgresql
+sudo pacman -S --needed restic openssh        # for the built-in backup
+
+# from your checkout: creates the user, directories, /etc/smegshots/env and the unit
+ssh you@server sudo bash -s &lt; deploy/install.sh</code></pre>
+    <p>Set up the database (<a href="#postgres">below</a>), then edit <code>/etc/smegshots/env</code>:</p>
+<pre><code>SMEGSHOTS_DB_URL=jdbc:postgresql://localhost:5432/smegshots
+SMEGSHOTS_DB_USER=smegshots
+SMEGSHOTS_DB_PASSWORD=change-me
+SMEGSHOTS_STORAGE_ROOT=/var/lib/smegshots/data
+# only used when the database has no users yet
+SMEGSHOTS_ADMIN_PASSWORD=change-me
+SERVER_PORT=8080</code></pre>
+    <p>Build and ship a release. This builds the web app and the backend locally, uploads the jar with
+      <code>rsync</code>, restarts the service and waits until <code>/actuator/health</code> says <code>UP</code>:</p>
+<pre><code>deploy/deploy.sh you@server
+deploy/deploy.sh you@server --no-build   # reuse the last build</code></pre>
+    <p>For unattended deploys, give the SSH user the narrow sudo rules from <code>deploy/sudoers.example</code>
+      (install the jar, restart the unit, read its journal).</p>
+
+    <h3>Other distributions</h3>
+    <p><code>install.sh</code> checks for packages with <code>pacman</code>, but everything else it does is generic. On
+      Debian, Ubuntu, Fedora and friends, do the same by hand:</p>
+<pre><code># 1. packages: a Java 25 runtime (e.g. Eclipse Temurin), ffmpeg, exiftool, postgresql, restic, openssh-client
+# 2. user and directories
+sudo useradd --system --home-dir /var/lib/smegshots --shell /usr/sbin/nologin smegshots
+sudo install -d -o root -g root -m 755 /opt/smegshots
+sudo install -d -o root -g smegshots -m 750 /etc/smegshots
+sudo install -d -o smegshots -g smegshots -m 750 /var/lib/smegshots
+# 3. config: copy deploy/env.example to /etc/smegshots/env (mode 0640, root:smegshots) and edit it
+# 4. unit: copy deploy/smegshots.service to /etc/systemd/system/
+#    and fix ExecStart if java is not at /usr/bin/java
+# 5. jar: build it (see below) and install it as /opt/smegshots/smegshots.jar
+sudo systemctl daemon-reload
+sudo systemctl enable --now smegshots
+journalctl -u smegshots -f</code></pre>
+
+    <h2 id="postgres">PostgreSQL setup</h2>
+    <p>smegshots needs an empty database and a role that owns it. Tables are created on the first start.</p>
+<pre><code># Arch only: initialise the cluster once
+sudo -iu postgres initdb -D /var/lib/postgres/data
+sudo systemctl enable --now postgresql
+
+sudo -iu postgres createuser --pwprompt smegshots
+sudo -iu postgres createdb -O smegshots smegshots</code></pre>
+
+    <h2 id="build">Building from source</h2>
+<pre><code>cd frontend &amp;&amp; npm ci &amp;&amp; npm run build &amp;&amp; cd ..
+cd backend &amp;&amp; mvn -B -DskipTests package
+ls target/smegshots-backend-*.jar</code></pre>
+    <p>When <code>frontend/dist</code> exists at package time, the jar bundles the web app and serves it at <code>/</code>, with
+      client-side routes falling back to <code>index.html</code>. Run the test suite with <code>mvn verify</code>. The
+      integration tests start an embedded PostgreSQL, so no Docker is needed. If <code>/tmp</code> is mounted
+      <code>noexec</code>, set <code>MAVEN_OPTS="-Djansi.tmpdir=$HOME/.cache/jansi-tmp"</code>.</p>
+
+    <h2 id="storage">Storage location</h2>
+    <p>Everything smegshots writes goes below <code>SMEGSHOTS_STORAGE_ROOT</code>:</p>
+<pre data-nocopy><code>&lt;storage root&gt;/
+├── originals/&lt;user id&gt;/&lt;year&gt;/&lt;month&gt;/…   byte-exact uploads
+├── edits/                                 edited renditions (originals stay untouched)
+├── derivatives/                           thumbnails, previews, TV images (regenerable)
+├── tmp/                                   resumable upload parts
+└── backup/                                restic cache, SSH key, database dump</code></pre>
+    <p>Because the unit runs with <code>ProtectSystem=strict</code>, a storage root outside <code>/var/lib/smegshots</code>
+      must be made writable. Re-run <code>install.sh</code> after changing <code>SMEGSHOTS_STORAGE_ROOT</code>: it creates the
+      directory and a drop-in with <code>ReadWritePaths=</code> and <code>RequiresMountsFor=</code>, so the service also waits for
+      the mount at boot.</p>
+    <p>External libraries only need read access. Grant it with an ACL, and if the directory lives below <code>/home</code>,
+      relax <code>ProtectHome</code>:</p>
+<pre><code>sudo setfacl -R -m u:smegshots:rX /home/you/Pictures
+sudo setfacl -R -d -m u:smegshots:rX /home/you/Pictures   # also for new files
+sudo systemctl edit smegshots
+# [Service]
+# ProtectHome=read-only</code></pre>
+
+    <h2 id="reverse-proxy">nginx and HTTPS</h2>
+    <p>smegshots speaks plain HTTP. On the LAN or over WireGuard/Tailscale that's fine. Anywhere else, put nginx (or
+      Caddy, or Traefik) in front for TLS. The backend honours <code>X-Forwarded-*</code> headers.</p>
+<pre><code>server {
+    listen 443 ssl;
+    http2 on;
+    server_name photos.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/photos.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/photos.example.com/privkey.pem;
+
+    # resumable uploads send chunks of up to 256 MiB
+    client_max_body_size 300m;
+    # keep the part of a chunk that arrived before a dropped connection
+    proxy_request_buffering off;
+    # finishing a multi-GB upload hashes the whole file
+    proxy_read_timeout 300s;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+    }
+}</code></pre>
+    <p>Get a certificate with <code>certbot --nginx -d photos.example.com</code> and leave the port 80 block in place for renewals.</p>
+
+    <div class="note"><p>Behind a proxy, let the backend listen on the machine itself only, so nothing reaches it
+      around nginx: set <code>SERVER_ADDRESS=127.0.0.1</code> in <code>/etc/smegshots/env</code>, or publish the
+      Docker port as <code>127.0.0.1:8080:8080</code>. Otherwise port 8080 answers on every interface without TLS
+      or a client certificate.</p></div>
+
+    <h2 id="mtls">Client certificates (mTLS)</h2>
+    <p>The strongest way to expose smegshots to the internet: nginx demands a TLS client certificate issued by your
+      own CA, so requests without one never reach the application. Password login stays as an extra layer. The Android
+      app and all major browsers support client certificates.</p>
+    <h3>1. Create a CA (once, keep <code>ca.key</code> offline)</h3>
+<pre><code>mkdir -p ~/smegshots-ca &amp;&amp; cd ~/smegshots-ca &amp;&amp; umask 077
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca.key
+openssl req -x509 -new -key ca.key -sha256 -days 3650 \
+  -subj "/CN=smegshots client CA" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -out ca.pem</code></pre>
+    <h3>2. One certificate per device</h3>
+<pre><code>NAME=laptop
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$NAME.key"
+openssl req -new -key "$NAME.key" -subj "/CN=$NAME" -out "$NAME.csr"
+openssl x509 -req -in "$NAME.csr" -CA ca.pem -CAkey ca.key -CAcreateserial \
+  -days 825 -sha256 \
+  -extfile &lt;(printf "basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n") \
+  -out "$NAME.pem"
+openssl pkcs12 -export -inkey "$NAME.key" -in "$NAME.pem" -certfile ca.pem \
+  -name "smegshots $NAME" -out "$NAME.p12"   # add -legacy for older Android versions</code></pre>
+    <p>Import the <code>.p12</code> into Firefox (<em>Settings → Certificates → Your Certificates</em>), Chromium
+      (<code>chrome://certificate-manager</code>) or Android (<em>Encryption &amp; credentials → Install a certificate → VPN &amp; app user certificate</em>).</p>
+    <h3>3. nginx</h3>
+<pre><code>sudo install -m 644 ca.pem /etc/nginx/smegshots-client-ca.pem   # never copy ca.key
+
+# inside the server block
+ssl_client_certificate /etc/nginx/smegshots-client-ca.pem;
+ssl_verify_client on;
+ssl_verify_depth 1;</code></pre>
+    <p>Want the certificate only from outside your LAN? Use <code>ssl_verify_client optional;</code> together with a
+      <code>geo</code>/<code>map</code> pair that allows private ranges. The repository's <code>deploy/CLIENT-CERTS.md</code> has the
+      complete config, checks with <code>curl</code> and <code>openssl s_client</code>, and how to revoke a device.</p>
+    <h3>4. Check</h3>
+<pre><code>curl -s -o /dev/null -w "%{http_code}\n" https://photos.example.com/                                     # 400
+curl -s -o /dev/null -w "%{http_code}\n" --cert laptop.pem --key laptop.key https://photos.example.com/   # 200</code></pre>
+
+    <h2 id="updating">Updating</h2>
+    <p>Database migrations run automatically on start (Flyway). Take a backup first, then:</p>
+<pre><code># Docker
+git pull
+docker compose up -d --build
+
+# systemd
+git pull
+deploy/deploy.sh you@server</code></pre>
+
+    <h2 id="uninstall">Uninstalling</h2>
+    <p>Your photos are plain files, so leaving is easy. Copy <code>&lt;storage root&gt;/originals</code> wherever you like, then:</p>
+<pre><code># Docker: containers, image and database volume (./data stays unless you delete it)
+docker compose down -v
+
+# systemd
+sudo systemctl disable --now smegshots
+sudo rm -rf /opt/smegshots /etc/smegshots /etc/systemd/system/smegshots.service*
+sudo -iu postgres dropdb smegshots
+# /var/lib/smegshots holds the data: delete it only when you're sure</code></pre>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>smegshots · GPL-3.0</span>
+    <span><a href="./">Home</a> · <a href="quickstart.html">Quickstart</a> · <a href="docs.html">Docs</a></span>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

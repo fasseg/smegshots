@@ -1,0 +1,8 @@
+# /etc/sudoers.d/smegshots-deploy  (mode 0440)
+# Lets the SSH deploy user install the jar and restart the service without a password.
+# Every rule is one exact command line: no wildcards, and nothing that opens a pager. A pager running
+# as root (journalctl and "systemctl status" start one on a terminal) can start a root shell.
+deployer ALL=(root) NOPASSWD: /usr/bin/install -o root -g root -m 644 /var/tmp/smegshots.jar.new /opt/smegshots/smegshots.jar
+deployer ALL=(root) NOPASSWD: /usr/bin/systemctl restart smegshots
+deployer ALL=(root) NOPASSWD: NOEXEC: /usr/bin/systemctl --no-pager status smegshots
+deployer ALL=(root) NOPASSWD: NOEXEC: /usr/bin/journalctl -u smegshots -n 40 --no-pager

@@ -1,0 +1,28 @@
+[Unit]
+Description=smegshots photo backend and web app
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=smegshots
+Group=smegshots
+EnvironmentFile=/etc/smegshots/env
+StateDirectory=smegshots
+WorkingDirectory=/var/lib/smegshots
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50 -jar /opt/smegshots/smegshots.jar
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# Add the storage root here when SMEGSHOTS_STORAGE_ROOT points outside /var/lib/smegshots.
+ReadWritePaths=/var/lib/smegshots
+
+[Install]
+WantedBy=multi-user.target
